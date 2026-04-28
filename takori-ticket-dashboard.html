@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Takori — Ticket Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --black: #0a0a0a;
+    --white: #ffffff;
+    --cream: #f8f6f1;
+    --gold: #c9a96e;
+    --gold-light: #e8d5b0;
+    --gray-100: #f2f0eb;
+    --gray-200: #e0ddd6;
+    --gray-400: #9e9b93;
+    --gray-600: #6b6860;
+    --gray-800: #2c2b28;
+    --danger: #c0392b;
+    --success: #27634a;
+    --warn: #8a5c1a;
+    --radius: 4px;
+    --radius-lg: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--black);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--black);
+    padding: 0 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    border-bottom: 1px solid #1e1e1e;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .header-logo img {
+    height: 28px;
+    filter: brightness(0) invert(1);
+  }
+
+  .header-divider {
+    width: 1px;
+    height: 20px;
+    background: #3a3a3a;
+  }
+
+  .header-title {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--gray-400);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .header-date {
+    font-size: 12px;
+    color: var(--gray-600);
+    letter-spacing: 0.04em;
+  }
+
+  /* MAIN LAYOUT */
+  .main { max-width: 1100px; margin: 0 auto; padding: 40px 32px 80px; }
+
+  /* PAGE HEADER */
+  .page-header { margin-bottom: 36px; }
+  .page-header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 36px;
+    font-weight: 500;
+    color: var(--black);
+    letter-spacing: -0.01em;
+    margin-bottom: 6px;
+  }
+  .page-header p {
+    font-size: 13px;
+    color: var(--gray-600);
+    font-weight: 300;
+  }
+
+  /* GOLD ACCENT LINE */
+  .accent-line {
+    width: 48px;
+    height: 2px;
+    background: var(--gold);
+    margin-bottom: 18px;
+  }
+
+  /* PASTE ZONE */
+  .paste-zone {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    padding: 36px;
+    margin-bottom: 0;
+  }
+
+  .paste-zone-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+
+  .paste-zone-icon {
+    width: 44px;
+    height: 44px;
+    background: var(--black);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .paste-zone-icon svg { width: 20px; height: 20px; fill: var(--gold); }
+
+  .paste-zone h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 22px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+
+  .paste-zone p {
+    font-size: 13px;
+    color: var(--gray-600);
+    font-weight: 300;
+    line-height: 1.6;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .step {
+    background: var(--gray-100);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .step-num {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .step-text {
+    font-size: 12px;
+    color: var(--gray-800);
+    line-height: 1.5;
+  }
+
+  textarea#csvInput {
+    width: 100%;
+    height: 130px;
+    font-family: 'DM Mono', 'Courier New', monospace;
+    font-size: 12px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    background: var(--gray-100);
+    color: var(--black);
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.15s;
+    margin-bottom: 14px;
+  }
+
+  textarea#csvInput:focus { border-color: var(--gold); }
+
+  .btn-primary {
+    background: var(--black);
+    color: var(--white);
+    border: none;
+    border-radius: var(--radius);
+    padding: 12px 28px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .btn-primary:hover { background: var(--gray-800); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--gray-600);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    padding: 8px 18px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-ghost:hover { border-color: var(--gold); color: var(--black); }
+
+  /* DASHBOARD */
+  #dashView { display: none; }
+
+  .dash-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--gray-200);
+  }
+
+  .dash-header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .dash-meta { font-size: 12px; color: var(--gray-400); margin-top: 4px; }
+
+  /* MANAGER FLAG */
+  .manager-flag {
+    background: #fdf3e7;
+    border: 1px solid #e8c98a;
+    border-left: 3px solid var(--gold);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--warn);
+    margin-bottom: 28px;
+    display: none;
+  }
+
+  /* METRICS */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .metric-card {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+  }
+
+  .metric-card.accent { border-top: 2px solid var(--gold); }
+
+  .metric-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--gray-400);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .metric-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--black);
+    line-height: 1;
+  }
+
+  .metric-value.sm { font-size: 16px; margin-top: 2px; line-height: 1.3; }
+  .metric-sub { font-size: 11px; color: var(--gray-400); margin-top: 4px; }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--gray-200);
+    margin-bottom: 28px;
+  }
+
+  .tab {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 12px 20px;
+    cursor: pointer;
+    color: var(--gray-400);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--black); }
+  .tab.active { color: var(--black); border-bottom-color: var(--gold); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* CHART PANELS */
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .chart-grid-1 { margin-bottom: 20px; }
+
+  .panel {
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    margin-bottom: 16px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--gray-600);
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* STATS TABLE */
+  .stat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .stat-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--gray-200);
+  }
+  .stat-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--gray-100);
+    color: var(--black);
+    vertical-align: middle;
+  }
+  .stat-table tr:last-child td { border-bottom: none; }
+  .stat-table tr:hover td { background: var(--gray-100); }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 2px;
+  }
+  .badge-ok { background: #e8f5ee; color: var(--success); }
+  .badge-warn { background: #fdf3e7; color: var(--warn); }
+  .badge-danger { background: #fde8e8; color: var(--danger); }
+
+  /* STAT RESULT ROWS */
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gray-100);
+    font-size: 13px;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row-label { color: var(--gray-600); }
+  .stat-row-value { font-weight: 500; color: var(--black); }
+
+  /* AI PANELS */
+  .ai-panel {
+    background: var(--black);
+    border-radius: var(--radius-lg);
+    padding: 24px 28px;
+    margin-bottom: 16px;
+    color: var(--white);
+  }
+
+  .ai-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .ai-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: var(--gold);
+    color: var(--black);
+    padding: 3px 10px;
+    border-radius: 2px;
+  }
+
+  .ai-label-ghost {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray-600);
+  }
+
+  .ai-content {
+    font-size: 14px;
+    color: #d4d0c8;
+    line-height: 1.8;
+    font-weight: 300;
+    white-space: pre-wrap;
+  }
+
+  .ai-loading {
+    font-size: 13px;
+    color: var(--gray-600);
+    font-style: italic;
+  }
+
+  /* FOOTER */
+  .footer {
+    background: var(--black);
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 60px;
+  }
+
+  .footer img { height: 20px; filter: brightness(0) invert(1); opacity: 0.5; }
+  .footer p { font-size: 11px; color: #444; letter-spacing: 0.06em; }
+
+  @media (max-width: 900px) {
+    .metric-grid { grid-template-columns: repeat(3, 1fr); }
+    .chart-grid-2 { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    .main { padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-logo">
+    <img src="https://takorikitchen.de/cdn/shop/files/N_rthGEAR_-_2026-02-02T115851.404_small.png?v=1770019144" alt="Takori" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
+    <span style="display:none; font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:500; color:#fff; letter-spacing:0.08em;">TAKORI</span>
+    <div class="header-divider"></div>
+    <span class="header-title">Ticket Analytics</span>
+  </div>
+  <span class="header-date" id="headerDate"></span>
+</header>
+
+<main class="main">
+
+  <!-- INPUT VIEW -->
+  <div id="inputView">
+    <div class="page-header">
+      <div class="accent-line"></div>
+      <h1>Ticket Analytics Dashboard</h1>
+      <p>Paste your daily Google Sheets export to generate charts, statistical analysis, and AI-powered insights.</p>
+    </div>
+
+    <div class="paste-zone">
+      <div class="paste-zone-header">
+        <div class="paste-zone-icon">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
+        </div>
+        <div>
+          <h2>Import ticket data</h2>
+          <p>Export your Google Sheet as CSV and paste the contents below. All analysis — charts, statistics, and AI narratives — will regenerate instantly.</p>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <p class="step-num">Step 01</p>
+          <p class="step-text">Open your Google Sheet and go to <strong>File → Download → Comma Separated Values (.csv)</strong></p>
+        </div>
+        <div class="step">
+          <p class="step-num">Step 02</p>
+          <p class="step-text">Open the downloaded file, select all content <strong>(Ctrl+A)</strong>, then copy <strong>(Ctrl+C)</strong></p>
+        </div>
+        <div class="step">
+          <p class="step-num">Step 03</p>
+          <p class="step-text">Paste the data below <strong>(Ctrl+V)</strong> and click <strong>Analyze</strong> to refresh everything</p>
+        </div>
+      </div>
+
+      <textarea id="csvInput" placeholder="DATE,CSR NAME,ORDER NUMBER,MAIN ISSUE,SUB ISSUE,TICKET LINK,PAYMENT METHOD,For Manager Review?
+29-Apr-26,Renz Hernandez,INFO,https://...,Shipment Update,https://...,,"></textarea>
+      <button class="btn-primary" onclick="processData()">Analyze data</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="dashView">
+    <div class="dash-header">
+      <div>
+        <div class="accent-line" style="margin-bottom:10px;"></div>
+        <h1>Ticket Analytics</h1>
+        <p class="dash-meta" id="dataRange"></p>
+      </div>
+      <button class="btn-ghost" onclick="resetView()">Update data</button>
+    </div>
+
+    <div id="managerFlag" class="manager-flag"></div>
+
+    <div class="metric-grid">
+      <div class="metric-card accent">
+        <p class="metric-label">Total tickets</p>
+        <p class="metric-value" id="mTotal">—</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Unique CSRs</p>
+        <p class="metric-value" id="mCSR">—</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Top main issue</p>
+        <p class="metric-value sm" id="mTopIssue">—</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Top sub-issue</p>
+        <p class="metric-value sm" id="mTopSub">—</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Manager review</p>
+        <p class="metric-value" id="mReview">—</p>
+        <p class="metric-sub">flagged tickets</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Payment types</p>
+        <p class="metric-value" id="mPayment">—</p>
+        <p class="metric-sub">methods used</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('overview')">Overview</div>
+      <div class="tab" onclick="switchTab('drivers')">Drivers</div>
+      <div class="tab" onclick="switchTab('stats')">Statistical analysis</div>
+      <div class="tab" onclick="switchTab('ai')">AI analysis</div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div id="tab-overview" class="tab-content active">
+      <div class="chart-grid-2">
+        <div class="panel">
+          <p class="panel-title">Tickets by main issue</p>
+          <div id="leg-main" class="legend"></div>
+          <div style="position:relative;height:220px;"><canvas id="chartMain" role="img" aria-label="Bar chart of tickets by main issue"></canvas></div>
+        </div>
+        <div class="panel">
+          <p class="panel-title">Tickets by sub-issue</p>
+          <div id="leg-sub" class="legend"></div>
+          <div style="position:relative;height:220px;"><canvas id="chartSub" role="img" aria-label="Bar chart of tickets by sub-issue"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-grid-2">
+        <div class="panel">
+          <p class="panel-title">Tickets by CSR</p>
+          <div style="position:relative;height:220px;"><canvas id="chartCSR" role="img" aria-label="Bar chart of tickets per CSR"></canvas></div>
+        </div>
+        <div class="panel">
+          <p class="panel-title">Payment method distribution</p>
+          <div id="leg-pay" class="legend"></div>
+          <div style="position:relative;height:220px;"><canvas id="chartPay" role="img" aria-label="Doughnut chart of payment methods"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DRIVERS -->
+    <div id="tab-drivers" class="tab-content">
+      <div class="chart-grid-1">
+        <div class="panel">
+          <p class="panel-title">Main issue vs sub-issue breakdown</p>
+          <div style="position:relative;height:280px;"><canvas id="chartDrivers" role="img" aria-label="Stacked bar chart of issues by sub-issue"></canvas></div>
+        </div>
+      </div>
+      <div class="panel">
+        <p class="panel-title">Driver breakdown table</p>
+        <table class="stat-table" id="driverTable"></table>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div id="tab-stats" class="tab-content">
+      <div class="chart-grid-2">
+        <div class="panel">
+          <p class="panel-title">Issue frequency distribution</p>
+          <div style="position:relative;height:220px;"><canvas id="chartHist" role="img" aria-label="Frequency distribution of issue types"></canvas></div>
+        </div>
+        <div class="panel">
+          <p class="panel-title">Normality & process control</p>
+          <div id="normalResults"></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:16px;">
+        <p class="panel-title">Capability & control limits</p>
+        <table class="stat-table" id="capTable"></table>
+      </div>
+      <div class="panel">
+        <p class="panel-title">Trend & moving average</p>
+        <div style="position:relative;height:240px;"><canvas id="chartTrend" role="img" aria-label="Trend line of daily ticket volume"></canvas></div>
+      </div>
+    </div>
+
+    <!-- AI -->
+    <div id="tab-ai" class="tab-content">
+      <div class="ai-panel">
+        <div class="ai-panel-header">
+          <span class="ai-label">Narrative summary</span>
+          <span class="ai-label-ghost">Powered by Claude</span>
+        </div>
+        <div id="aiNarrative" class="ai-loading">Generating analysis...</div>
+      </div>
+      <div class="ai-panel">
+        <div class="ai-panel-header">
+          <span class="ai-label">Root cause analysis</span>
+        </div>
+        <div id="aiRootCause" class="ai-loading">Identifying root causes...</div>
+      </div>
+      <div class="ai-panel">
+        <div class="ai-panel-header">
+          <span class="ai-label">Recommendations</span>
+        </div>
+        <div id="aiRecs" class="ai-loading">Generating recommendations...</div>
+      </div>
+    </div>
+
+  </div><!-- end dashView -->
+</main>
+
+<footer class="footer">
+  <img src="https://takorikitchen.de/cdn/shop/files/N_rthGEAR_-_2026-02-02T115851.404_small.png?v=1770019144" alt="Takori" onerror="this.style.display='none'; document.getElementById('footerText').style.display='block'">
+  <span id="footerText" style="display:none; font-family:'Cormorant Garamond',serif; font-size:16px; color:#666; letter-spacing:0.08em;">TAKORI</span>
+  <p>Internal use only · Ticket Analytics</p>
+</footer>
+
+<script>
+let parsedData = [];
+let charts = {};
+
+const PALETTE = ['#c9a96e','#0a0a0a','#9e9b93','#6b6860','#2c2b28','#e8d5b0','#f2f0eb','#8a5c1a','#27634a'];
+
+document.getElementById('headerDate').textContent = new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+function switchTab(name) {
+  const names = ['overview','drivers','stats','ai'];
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i]===name));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id==='tab-'+name));
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n').filter(l=>l.trim());
+  const headers = lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+  return lines.slice(1).map(line => {
+    const vals=[]; let cur='', inQ=false;
+    for (let c of line) {
+      if (c==='"') inQ=!inQ;
+      else if (c===',' && !inQ) { vals.push(cur.trim()); cur=''; }
+      else cur+=c;
+    }
+    vals.push(cur.trim());
+    const obj={};
+    headers.forEach((h,i) => obj[h]=(vals[i]||'').replace(/^"|"$/g,''));
+    return obj;
+  }).filter(r=>r['DATE']);
+}
+
+function count(arr, key) {
+  const m={};
+  arr.forEach(r=>{ const v=r[key]||'Unknown'; m[v]=(m[v]||0)+1; });
+  return m;
+}
+
+function topEntry(obj) {
+  return Object.entries(obj).sort((a,b)=>b[1]-a[1])[0];
+}
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function makeLegend(id, labels, colors) {
+  const el=document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = labels.map((l,i)=>`<span><span class="legend-dot" style="background:${colors[i%colors.length]}"></span>${l}</span>`).join('');
+}
+
+const CHART_DEFAULTS = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{ legend:{display:false} },
+  scales:{ x:{ticks:{color:'#9e9b93',font:{size:11}}}, y:{ticks:{color:'#9e9b93',font:{size:11},stepSize:1},beginAtZero:true,grid:{color:'#f2f0eb'}} }
+};
+
+function buildCharts(data) {
+  const mc=Object.entries(count(data,'MAIN ISSUE')).sort((a,b)=>b[1]-a[1]);
+  const sc=Object.entries(count(data,'SUB ISSUE')).sort((a,b)=>b[1]-a[1]);
+  const cc=Object.entries(count(data,'CSR NAME')).sort((a,b)=>b[1]-a[1]);
+  const pc=Object.entries(count(data,'PAYMENT METHOD')).filter(e=>e[0]&&e[0]!=='Unknown');
+
+  destroyChart('chartMain');
+  charts['chartMain'] = new Chart(document.getElementById('chartMain'), {
+    type:'bar',
+    data:{ labels:mc.map(e=>e[0]), datasets:[{data:mc.map(e=>e[1]),backgroundColor:PALETTE,borderRadius:2}] },
+    options:{...CHART_DEFAULTS}
+  });
+  makeLegend('leg-main', mc.map(e=>e[0]), PALETTE);
+
+  destroyChart('chartSub');
+  charts['chartSub'] = new Chart(document.getElementById('chartSub'), {
+    type:'bar',
+    data:{ labels:sc.map(e=>e[0]), datasets:[{data:sc.map(e=>e[1]),backgroundColor:[...PALETTE].reverse(),borderRadius:2}] },
+    options:{...CHART_DEFAULTS}
+  });
+  makeLegend('leg-sub', sc.map(e=>e[0]), [...PALETTE].reverse());
+
+  destroyChart('chartCSR');
+  charts['chartCSR'] = new Chart(document.getElementById('chartCSR'), {
+    type:'bar',
+    data:{ labels:cc.map(e=>e[0]), datasets:[{data:cc.map(e=>e[1]),backgroundColor:'#c9a96e',borderRadius:2}] },
+    options:{...CHART_DEFAULTS}
+  });
+
+  destroyChart('chartPay');
+  const pLabels=pc.length?pc.map(e=>e[0]):['No data'];
+  const pData=pc.length?pc.map(e=>e[1]):[1];
+  charts['chartPay'] = new Chart(document.getElementById('chartPay'), {
+    type:'doughnut',
+    data:{ labels:pLabels, datasets:[{data:pData,backgroundColor:PALETTE,borderWidth:2,borderColor:'#fff'}] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+  });
+  makeLegend('leg-pay', pLabels, PALETTE);
+
+  const mainKeys=Object.keys(count(data,'MAIN ISSUE'));
+  const subKeys=[...new Set(data.map(r=>r['SUB ISSUE']))].filter(Boolean);
+  destroyChart('chartDrivers');
+  charts['chartDrivers'] = new Chart(document.getElementById('chartDrivers'), {
+    type:'bar',
+    data:{ labels:mainKeys, datasets:subKeys.map((s,i)=>({
+      label:s,
+      data:mainKeys.map(m=>data.filter(r=>r['MAIN ISSUE']===m&&r['SUB ISSUE']===s).length),
+      backgroundColor:PALETTE[i%PALETTE.length]
+    }))},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{stacked:true,ticks:{color:'#9e9b93',font:{size:11}}}, y:{stacked:true,beginAtZero:true,ticks:{color:'#9e9b93',font:{size:11},stepSize:1},grid:{color:'#f2f0eb'}} } }
+  });
+
+  const driverMap=data.reduce((acc,r)=>{ const k=r['MAIN ISSUE']+'||'+r['SUB ISSUE']; acc[k]=(acc[k]||0)+1; return acc; },{});
+  document.getElementById('driverTable').innerHTML =
+    '<tr><th>Main issue</th><th>Sub-issue</th><th>Count</th><th>% of total</th></tr>' +
+    Object.entries(driverMap).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+      const [m,s]=k.split('||');
+      const pct=((v/data.length)*100).toFixed(1);
+      return `<tr><td>${m}</td><td>${s||'—'}</td><td><strong>${v}</strong></td><td>${pct}%</td></tr>`;
+    }).join('');
+
+  buildStats(data);
+}
+
+function buildStats(data) {
+  const mc=count(data,'MAIN ISSUE');
+  const values=Object.values(mc);
+  const n=values.length;
+  const mean=values.reduce((a,b)=>a+b,0)/n;
+  const variance=values.reduce((a,b)=>a+(b-mean)**2,0)/(n>1?n-1:1);
+  const std=Math.sqrt(variance);
+  const ucl=mean+3*std;
+  const lcl=Math.max(0,mean-3*std);
+  const isNormal=std/mean<0.5;
+
+  document.getElementById('normalResults').innerHTML = [
+    {label:'Mean tickets / issue type', val:mean.toFixed(2)},
+    {label:'Std deviation', val:std.toFixed(2)},
+    {label:'UCL (upper control limit)', val:ucl.toFixed(2)},
+    {label:'LCL (lower control limit)', val:lcl.toFixed(2)},
+    {label:'Distribution shape', val:isNormal?'Approximately normal':'Non-normal / skewed'},
+    {label:'Process in control', val:values.every(v=>v<=ucl&&v>=lcl)?'Yes':'No — outliers detected'},
+  ].map(r=>`<div class="stat-row"><span class="stat-row-label">${r.label}</span><span class="stat-row-value">${r.val}</span></div>`).join('');
+
+  const cp=std>0?((ucl-lcl)/(6*std)).toFixed(2):'N/A';
+  const cpVal=cp!=='N/A'?parseFloat(cp):0;
+  document.getElementById('capTable').innerHTML = `
+    <tr><th>Metric</th><th>Value</th><th>Interpretation</th></tr>
+    <tr><td>Process mean</td><td>${mean.toFixed(2)}</td><td>Avg tickets per issue type</td></tr>
+    <tr><td>UCL</td><td>${ucl.toFixed(2)}</td><td>Upper statistical control limit</td></tr>
+    <tr><td>LCL</td><td>${lcl.toFixed(2)}</td><td>Lower statistical control limit</td></tr>
+    <tr><td>Cp (capability)</td><td>${cp}</td><td>${cpVal>=1?'<span class="badge badge-ok">Capable</span>':'<span class="badge badge-warn">Needs review</span>'}</td></tr>
+    <tr><td>Std deviation</td><td>${std.toFixed(2)}</td><td>Spread of ticket distribution</td></tr>
+  `;
+
+  destroyChart('chartHist');
+  charts['chartHist'] = new Chart(document.getElementById('chartHist'), {
+    type:'bar',
+    data:{ labels:Object.keys(mc), datasets:[{data:Object.values(mc),backgroundColor:'#c9a96e',borderRadius:2}] },
+    options:{...CHART_DEFAULTS}
+  });
+
+  const dates=[...new Set(data.map(r=>r['DATE']))].sort();
+  const daily=dates.map(d=>data.filter(r=>r['DATE']===d).length);
+  const ma=daily.map((_,i)=>{
+    const w=daily.slice(Math.max(0,i-2),i+1);
+    return parseFloat((w.reduce((a,b)=>a+b,0)/w.length).toFixed(2));
+  });
+  destroyChart('chartTrend');
+  charts['chartTrend'] = new Chart(document.getElementById('chartTrend'), {
+    type:'line',
+    data:{ labels:dates, datasets:[
+      {label:'Daily tickets',data:daily,borderColor:'#c9a96e',backgroundColor:'rgba(201,169,110,0.08)',tension:0.3,fill:true,pointRadius:4,pointBackgroundColor:'#c9a96e'},
+      {label:'3-day avg',data:ma,borderColor:'#2c2b28',borderDash:[4,4],tension:0.3,fill:false,pointRadius:2}
+    ]},
+    options:{...CHART_DEFAULTS, scales:{x:{ticks:{color:'#9e9b93',font:{size:11}}},y:{beginAtZero:true,ticks:{color:'#9e9b93',font:{size:11},stepSize:1},grid:{color:'#f2f0eb'}}}}
+  });
+}
+
+async function callClaude(system, prompt, targetId) {
+  const el=document.getElementById(targetId);
+  el.className='ai-loading'; el.textContent='Generating...';
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system,
+        messages:[{role:'user',content:prompt}]
+      })
+    });
+    const d=await res.json();
+    const text=d.content?.map(c=>c.text||'').join('')||'Unable to generate.';
+    el.className='ai-content'; el.textContent=text;
+  } catch(e) {
+    el.className='ai-content'; el.textContent='Error connecting to AI. Please try again.';
+  }
+}
+
+async function generateAI(data) {
+  const mc=count(data,'MAIN ISSUE'), sc=count(data,'SUB ISSUE'), cc=count(data,'CSR NAME');
+  const rev=data.filter(r=>r['For Manager Review?']&&(r['For Manager Review?'].toLowerCase()==='true'||r['For Manager Review?']==='TRUE')).length;
+  const summary=`Total tickets: ${data.length}\nDates: ${[...new Set(data.map(r=>r['DATE']))].sort().join(', ')}\nMain issues: ${JSON.stringify(mc)}\nSub-issues: ${JSON.stringify(sc)}\nCSR breakdown: ${JSON.stringify(cc)}\nFor manager review: ${rev}\nPayment methods: ${JSON.stringify(count(data,'PAYMENT METHOD'))}`;
+  const sys='You are a customer service operations analyst for Takori, a premium kitchenware brand. Write clear, professional, and concise insights. Use plain text only — no markdown, no bullets, no special characters. Be specific with numbers.';
+  callClaude(sys, `Write a 3-4 sentence narrative summary of this ticket data. Highlight the most significant patterns, volume, and any notable CSR or issue trends.\n\n${summary}`, 'aiNarrative');
+  callClaude(sys, `Identify the top 2-3 root causes driving the ticket volume. For each, explain why it is likely a root cause. Be specific and analytical. Number each point.\n\n${summary}`, 'aiRootCause');
+  callClaude(sys, `Provide 3-4 specific, actionable recommendations to reduce ticket volume or improve resolution. Tie each recommendation directly to the patterns in the data. Number each point.\n\n${summary}`, 'aiRecs');
+}
+
+function processData() {
+  const raw=document.getElementById('csvInput').value.trim();
+  if (!raw) { alert('Please paste your CSV data first.'); return; }
+  try {
+    parsedData=parseCSV(raw);
+    if (!parsedData.length) { alert('No valid rows found. Please check the data format.'); return; }
+  } catch(e) { alert('Could not parse. Please ensure it is CSV format.'); return; }
+
+  document.getElementById('inputView').style.display='none';
+  document.getElementById('dashView').style.display='block';
+
+  const dates=[...new Set(parsedData.map(r=>r['DATE']))].sort();
+  document.getElementById('dataRange').textContent = dates.length>1 ? `${dates[0]} — ${dates[dates.length-1]}  ·  ${parsedData.length} tickets` : `${dates[0]}  ·  ${parsedData.length} tickets`;
+
+  const mc=count(parsedData,'MAIN ISSUE'), sc=count(parsedData,'SUB ISSUE'), cc=count(parsedData,'CSR NAME'), pc=count(parsedData,'PAYMENT METHOD');
+  const rev=parsedData.filter(r=>r['For Manager Review?']&&(r['For Manager Review?'].toLowerCase()==='true'||r['For Manager Review?']==='TRUE'));
+
+  document.getElementById('mTotal').textContent=parsedData.length;
+  document.getElementById('mCSR').textContent=Object.keys(cc).length;
+  document.getElementById('mTopIssue').textContent=topEntry(mc)?.[0]||'—';
+  document.getElementById('mTopSub').textContent=topEntry(sc)?.[0]||'—';
+  document.getElementById('mReview').textContent=rev.length;
+  document.getElementById('mPayment').textContent=Object.keys(pc).filter(k=>k&&k!=='Unknown').length;
+
+  if (rev.length>0) {
+    const f=document.getElementById('managerFlag');
+    f.style.display='block';
+    f.textContent=`${rev.length} ticket${rev.length>1?'s are':' is'} flagged for manager review — please action before end of day.`;
+  }
+
+  setTimeout(()=>buildCharts(parsedData),100);
+  generateAI(parsedData);
+}
+
+function resetView() {
+  document.getElementById('inputView').style.display='block';
+  document.getElementById('dashView').style.display='none';
+  document.getElementById('managerFlag').style.display='none';
+}
+</script>
+</body>
+</html>
